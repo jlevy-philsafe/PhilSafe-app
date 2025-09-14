@@ -3,17 +3,22 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Clock, User, CheckCircle, AlertCircle, Circle, AlertTriangle, MapPin } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useThemeContext } from '@/context/ThemeContext';
-import { Intervention } from '@/services/supabaseService';
+import { InterventionWithDetails } from '@/services/supabaseService';
 
 interface InterventionCardProps {
-  intervention: Intervention;
+  intervention: InterventionWithDetails;
   onStatusUpdate?: (interventionId: string, status: 'planned' | 'done' | 'missed') => void;
+  showIntervenantDetails?: boolean;
 }
 
-export default function InterventionCard({ intervention, onStatusUpdate }: InterventionCardProps) {
+export default function InterventionCard({
+  intervention,
+  onStatusUpdate,
+  showIntervenantDetails = true
+}: InterventionCardProps) {
   const { colors } = useThemeContext();
 
-  const getStatusColor = (status: Intervention['status']) => {
+  const getStatusColor = (status: InterventionWithDetails['status']) => {
     switch (status) {
       case 'done':
         return '#10B981';
@@ -26,7 +31,7 @@ export default function InterventionCard({ intervention, onStatusUpdate }: Inter
     }
   };
 
-  const getStatusIcon = (status: Intervention['status']) => {
+  const getStatusIcon = (status: InterventionWithDetails['status']) => {
     switch (status) {
       case 'done':
         return CheckCircle;
@@ -39,7 +44,7 @@ export default function InterventionCard({ intervention, onStatusUpdate }: Inter
     }
   };
 
-  const getStatusText = (status: Intervention['status']) => {
+  const getStatusText = (status: InterventionWithDetails['status']) => {
     switch (status) {
       case 'done':
         return 'Terminé';
@@ -163,25 +168,40 @@ export default function InterventionCard({ intervention, onStatusUpdate }: Inter
     },
     intervenantContainer: {
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'flex-start',
       marginBottom: 8,
     },
+    intervenantInfo: {
+      marginLeft: 8,
+      flex: 1,
+    },
     intervenantName: {
-      marginLeft: 8,
       fontSize: 14,
+      fontWeight: '600',
+      color: colors.text,
+      marginBottom: 2,
+    },
+    intervenantSpeciality: {
+      fontSize: 12,
       color: colors.textSecondary,
-      flex: 1,
+      marginBottom: 2,
     },
-    addressContainer: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 12,
-    },
-    addressText: {
-      marginLeft: 8,
-      fontSize: 14,
+    intervenantPhone: {
+      fontSize: 12,
       color: colors.textTertiary,
-      flex: 1,
+      marginBottom: 4,
+    },
+    accountBadge: {
+      backgroundColor: colors.success + '20',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 8,
+      alignSelf: 'flex-start',
+    },
+    accountBadgeText: {
+      fontSize: 10,
+      color: colors.success,
+      fontWeight: '500',
     },
     notesContainer: {
       flexDirection: 'row',
@@ -253,27 +273,37 @@ export default function InterventionCard({ intervention, onStatusUpdate }: Inter
       <View style={styles.patientContainer}>
         <User size={20} color={colors.primary} />
         <Text style={styles.patientName}>
-          {intervention.patient?.full_name || 'Patient'}
+          {intervention.patient_name}
         </Text>
       </View>
 
-      {intervention.intervenant && (
+      {showIntervenantDetails && intervention.intervenant_name && (
         <View style={styles.intervenantContainer}>
           <User size={16} color={colors.textSecondary} />
-          <Text style={styles.intervenantName}>
-            {intervention.intervenant.full_name} - {intervention.intervenant.sub_role || intervention.intervenant.role}
-          </Text>
+          <View style={styles.intervenantInfo}>
+            <Text style={styles.intervenantName}>
+              {intervention.intervenant_name}
+            </Text>
+            {intervention.intervenant_speciality && (
+              <Text style={styles.intervenantSpeciality}>
+                {intervention.intervenant_speciality}
+              </Text>
+            )}
+            {intervention.intervenant_phone && (
+              <Text style={styles.intervenantPhone}>
+                {intervention.intervenant_phone}
+              </Text>
+            )}
+            {intervention.intervenant_has_account && (
+              <View style={styles.accountBadge}>
+                <Text style={styles.accountBadgeText}>Compte actif</Text>
+              </View>
+            )}
+          </View>
         </View>
       )}
 
-      {intervention.patient?.address && (
-        <View style={styles.addressContainer}>
-          <MapPin size={16} color={colors.textTertiary} />
-          <Text style={styles.addressText}>
-            {intervention.patient.address}
-          </Text>
-        </View>
-      )}
+      {/* Address would need to be added to InterventionWithDetails if needed */}
 
       <View style={styles.notesContainer}>
         {intervention.notes.map((note, index) => (

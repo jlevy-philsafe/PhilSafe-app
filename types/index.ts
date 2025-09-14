@@ -45,3 +45,17 @@ export interface FamilyVisit {
   type: 'visite' | 'repas' | 'appel' | 'aide' | 'autre';
   notes?: string;
 }
+
+// Import and re-export types from services
+export type {
+  Patient,
+  Intervenant,
+  CreateIntervenantDto,
+  UpdateIntervenantDto,
+  IntervenantWithAccount,
+  Intervention,
+  InterventionWithDetails,
+  InterventionLog,
+  AidantPatientLink,
+  Notification
+} from '../services/supabaseService';

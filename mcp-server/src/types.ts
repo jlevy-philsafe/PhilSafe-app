@@ -12,16 +12,47 @@ export interface User {
   id: string;
   full_name: string | null;
   email: string | null;
-  role: 'aidant' | 'intervenant' | null;
+  role: 'aidant' | 'manager' | 'admin' | null;
   sub_role: string | null;
   phone_number: string | null;
   created_at: string;
 }
 
+export interface Intervenant {
+  id: string;
+  full_name: string;
+  phone_number?: string;
+  email?: string;
+  speciality?: string;
+  user_id?: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface CreateIntervenantDto {
+  full_name: string;
+  phone_number?: string;
+  email?: string;
+  speciality?: string;
+}
+
+export interface UpdateIntervenantDto {
+  full_name?: string;
+  phone_number?: string;
+  email?: string;
+  speciality?: string;
+  is_active?: boolean;
+}
+
+export interface IntervenantWithAccount extends Intervenant {
+  has_user_account: boolean;
+  user?: User;
+}
+
 export interface Intervention {
   id: string;
   patient_id: string;
-  intervenant_id?: string;
+  intervenant_id: string;
   created_by_id: string;
   scheduled_start: string;
   scheduled_end: string;
@@ -30,7 +61,22 @@ export interface Intervention {
   created_at: string;
   // Relations
   patient?: Patient;
-  intervenant?: User;
+  intervenant?: Intervenant;
+}
+
+export interface InterventionWithDetails {
+  id: string;
+  patient_id: string;
+  scheduled_start: string;
+  scheduled_end: string;
+  status: 'planned' | 'done' | 'missed';
+  notes: string[];
+  patient_name: string;
+  intervenant_id: string;
+  intervenant_name: string;
+  intervenant_phone?: string;
+  intervenant_speciality?: string;
+  intervenant_has_account: boolean;
 }
 
 export interface InterventionLog {

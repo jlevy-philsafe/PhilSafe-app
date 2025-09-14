@@ -10,10 +10,46 @@ export interface Patient {
   created_at: string;
 }
 
+export interface Intervenant {
+  id: string;
+  full_name: string;
+  phone_number?: string;
+  email?: string;
+  speciality?: string;
+  user_id?: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface CreateIntervenantDto {
+  full_name: string;
+  phone_number?: string;
+  email?: string;
+  speciality?: string;
+}
+
+export interface UpdateIntervenantDto {
+  full_name?: string;
+  phone_number?: string;
+  email?: string;
+  speciality?: string;
+  is_active?: boolean;
+}
+
+export interface IntervenantWithAccount extends Intervenant {
+  has_user_account: boolean;
+  user?: {
+    id: string;
+    full_name: string;
+    email: string;
+    role: string;
+  };
+}
+
 export interface Intervention {
   id: string;
   patient_id: string;
-  intervenant_id?: string;
+  intervenant_id: string;
   created_by_id: string;
   scheduled_start: string;
   scheduled_end: string;
@@ -22,13 +58,22 @@ export interface Intervention {
   created_at: string;
   // Données jointes
   patient?: Patient;
-  intervenant?: {
-    id: string;
-    full_name: string;
-    role: string;
-    sub_role?: string;
-    phone_number?: string;
-  };
+  intervenant?: Intervenant;
+}
+
+export interface InterventionWithDetails {
+  id: string;
+  patient_id: string;
+  scheduled_start: string;
+  scheduled_end: string;
+  status: 'planned' | 'done' | 'missed';
+  notes: string[];
+  patient_name: string;
+  intervenant_id: string;
+  intervenant_name: string;
+  intervenant_phone?: string;
+  intervenant_speciality?: string;
+  intervenant_has_account: boolean;
 }
 
 export interface InterventionLog {
@@ -111,11 +156,60 @@ class SupabaseService {
     return true;
   }
 
-  // === INTERVENANTS === (TEMPORAIREMENT DÉSACTIVÉ)
+  // === INTERVENANTS ===
   async getIntervenants() {
-    // Retourner un tableau vide temporairement pour éviter l'accès à users
-    console.log('⚠️ getIntervenants désactivé temporairement (problème permissions users)');
-    return [];
+    const { data, error } = await supabase
+      .from('intervenants')
+      .select('*')
+      .eq('is_active', true)
+      .order('full_name', { ascending: true });
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  async getIntervenant(id: string) {
+    const { data, error } = await supabase
+      .from('intervenants')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async createIntervenant(intervenant: Omit<Intervenant, 'id' | 'created_at'>) {
+    const { data, error } = await supabase
+      .from('intervenants')
+      .insert(intervenant)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async updateIntervenant(id: string, updates: Partial<Intervenant>) {
+    const { data, error } = await supabase
+      .from('intervenants')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
+  }
+
+  async deleteIntervenant(id: string) {
+    const { error } = await supabase
+      .from('intervenants')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+    return true;
   }
 
   // === INTERVENTIONS === (REDIRIGER VERS VERSION SANS USERS)
@@ -165,6 +259,12 @@ class SupabaseService {
             address,
             birth_date,
             medical_notes
+          ),
+          intervenants!intervenant_id (
+            id,
+            full_name,
+            phone_number,
+            speciality
           )
         `);
 
@@ -203,6 +303,119 @@ class SupabaseService {
       console.error('❌ Erreur dans getInterventions:', error);
       throw error;
     }
+  }
+
+  // === INTERVENTIONS AVEC DÉTAILS ===
+  async getInterventionsWithDetails(options?: {
+    aidantId?: string;
+    intervenantId?: string;
+    patientId?: string;
+    date?: string;
+    status?: string;
+  }): Promise<InterventionWithDetails[]> {
+    try {
+      // Si c'est un aidant, d'abord récupérer ses patients
+      let patientIds: string[] = [];
+      if (options?.aidantId) {
+        const { data: links, error: linksError } = await supabase
+          .from('aidant_patient_links')
+          .select('patient_id')
+          .eq('aidant_id', options.aidantId);
+
+        if (linksError) throw linksError;
+        patientIds = links?.map(link => link.patient_id) || [];
+
+        if (patientIds.length === 0) {
+          return [];
+        }
+      }
+
+      // Requête avec jointures complètes
+      let query = supabase
+        .from('interventions')
+        .select(`
+          id,
+          patient_id,
+          scheduled_start,
+          scheduled_end,
+          status,
+          notes,
+          intervenant_id,
+          patients!patient_id (
+            full_name
+          ),
+          intervenants!intervenant_id (
+            full_name,
+            phone_number,
+            speciality,
+            user_id
+          )
+        `);
+
+      // Appliquer les filtres
+      if (options?.aidantId && patientIds.length > 0) {
+        query = query.in('patient_id', patientIds);
+      }
+
+      if (options?.intervenantId) {
+        query = query.eq('intervenant_id', options.intervenantId);
+      }
+
+      if (options?.patientId) {
+        query = query.eq('patient_id', options.patientId);
+      }
+
+      if (options?.date) {
+        const startOfDay = `${options.date}T00:00:00.000Z`;
+        const endOfDay = `${options.date}T23:59:59.999Z`;
+        query = query
+          .gte('scheduled_start', startOfDay)
+          .lte('scheduled_start', endOfDay);
+      }
+
+      if (options?.status) {
+        query = query.eq('status', options.status);
+      }
+
+      query = query.order('scheduled_start', { ascending: true });
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      // Transformer les données pour le type InterventionWithDetails
+      const result: InterventionWithDetails[] = (data || []).map(item => ({
+        id: item.id,
+        patient_id: item.patient_id,
+        scheduled_start: item.scheduled_start,
+        scheduled_end: item.scheduled_end,
+        status: item.status,
+        notes: item.notes,
+        patient_name: item.patients?.full_name || 'Patient inconnu',
+        intervenant_id: item.intervenant_id,
+        intervenant_name: item.intervenants?.full_name || 'Intervenant inconnu',
+        intervenant_phone: item.intervenants?.phone_number,
+        intervenant_speciality: item.intervenants?.speciality,
+        intervenant_has_account: item.intervenants?.user_id !== null
+      }));
+
+      return result;
+    } catch (error) {
+      console.error('❌ Erreur dans getInterventionsWithDetails:', error);
+      throw error;
+    }
+  }
+
+  async getInterventionsForAidant(aidantId: string): Promise<InterventionWithDetails[]> {
+    return this.getInterventionsWithDetails({ aidantId });
+  }
+
+  async getInterventionsForIntervenant(intervenantId: string): Promise<InterventionWithDetails[]> {
+    return this.getInterventionsWithDetails({ intervenantId });
+  }
+
+  async getTodayInterventionsForIntervenant(intervenantId: string): Promise<InterventionWithDetails[]> {
+    const today = new Date().toISOString().split('T')[0];
+    return this.getInterventionsWithDetails({ intervenantId, date: today });
   }
 
   async createIntervention(intervention: Omit<Intervention, 'id' | 'created_at' | 'patient' | 'intervenant'>) {
