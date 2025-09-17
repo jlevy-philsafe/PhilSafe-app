@@ -69,6 +69,8 @@ export interface InterventionWithDetails {
   status: 'planned' | 'done' | 'missed';
   notes: string[];
   patient_name: string;
+  patient_address?: string;
+  patient_phone?: string;
   intervenant_id: string;
   intervenant_name: string;
   intervenant_phone?: string;
@@ -582,6 +584,71 @@ class SupabaseService {
         subscription.unsubscribe();
       }
     };
+  }
+
+  // Récupérer une intervention spécifique avec tous ses détails
+  async getInterventionWithDetailsById(interventionId: string): Promise<InterventionWithDetails | null> {
+    try {
+      const { data, error } = await supabase
+        .from('interventions')
+        .select(`
+          id,
+          patient_id,
+          intervenant_id,
+          scheduled_start,
+          scheduled_end,
+          status,
+          notes,
+          patients!interventions_patient_id_fkey (
+            full_name,
+            address
+          ),
+          intervenants!interventions_intervenant_id_fkey (
+            id,
+            full_name,
+            phone_number,
+            speciality,
+            user_id
+          )
+        `)
+        .eq('id', interventionId)
+        .single();
+
+      if (error) {
+        console.error('Erreur lors de la récupération de l\'intervention:', error);
+        throw error;
+      }
+
+      if (!data) {
+        return null;
+      }
+
+      // Transformer en InterventionWithDetails
+      const patient = Array.isArray(data.patients) ? data.patients[0] : data.patients;
+      const intervenant = Array.isArray(data.intervenants) ? data.intervenants[0] : data.intervenants;
+
+      const result: InterventionWithDetails = {
+        id: data.id,
+        patient_id: data.patient_id,
+        scheduled_start: data.scheduled_start,
+        scheduled_end: data.scheduled_end,
+        status: data.status,
+        notes: data.notes || [],
+        patient_name: patient?.full_name || 'Nom inconnu',
+        patient_address: patient?.address,
+        patient_phone: undefined,
+        intervenant_id: data.intervenant_id || intervenant?.id || '',
+        intervenant_name: intervenant?.full_name || 'Intervenant inconnu',
+        intervenant_phone: intervenant?.phone_number,
+        intervenant_speciality: intervenant?.speciality,
+        intervenant_has_account: !!intervenant?.user_id
+      };
+
+      return result;
+    } catch (error) {
+      console.error('Erreur lors de la récupération de l\'intervention:', error);
+      throw error;
+    }
   }
 }
 

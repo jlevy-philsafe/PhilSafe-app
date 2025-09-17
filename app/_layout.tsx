@@ -55,8 +55,13 @@ function AuthNavigator() {
     // Navigation conditionnelle basée sur l'état d'authentification
     const inAuthGroup = segments[0] === 'auth' || segments[0] === 'login' || segments[0] === 'signup';
     const inCompleteProfile = segments[0] === 'complete-profile';
-    const inTabsGroup = segments[0] === '(tabs)';
-    const inCaregiverGroup = segments[0] === '(caregiver)';
+
+    // Vérification améliorée pour inclure les sous-routes valides
+    const tabsRoutes = ['(tabs)'];
+    const caregiverRoutes = ['(caregiver)'];
+
+    const inTabsGroup = tabsRoutes.includes(segments[0]);
+    const inCaregiverGroup = caregiverRoutes.includes(segments[0]);
     const inDevRoute = segments[0] === 'debug' || segments[0] === 'admin' || segments[0] === 'import-diagnostic';
 
     // Utiliser setTimeout pour s'assurer que la navigation se fait après le rendu
@@ -105,20 +110,23 @@ function AuthNavigator() {
     // Session + profil complet → redirection selon le rôle (sauf routes de dev)
     if (session && profile && isProfileComplete && !inDevRoute) {
       const userRole = profile.role;
-      
+
+      // Routes partagées accessibles par tous les rôles
+      const isSharedRoute = segments[1] === 'intervention-detail';
+
       // Vérifier si l'utilisateur est dans la bonne stack selon son rôle
-      if (userRole === 'aidant' && !inTabsGroup) {
+      if (userRole === 'aidant' && !inTabsGroup && !isSharedRoute) {
         console.log('Aidant role detected, redirecting to tabs');
         navigate('/(tabs)');
-      } else if (userRole === 'intervenant' && !inCaregiverGroup) {
+      } else if (userRole === 'intervenant' && !inCaregiverGroup && !isSharedRoute) {
         console.log('Intervenant role detected, redirecting to caregiver');
         navigate('/(caregiver)');
       }
-      // Si l'utilisateur aidant est dans la stack intervenant ou vice versa, rediriger
-      else if (userRole === 'aidant' && inCaregiverGroup) {
+      // Si l'utilisateur aidant est dans la stack intervenant ou vice versa, rediriger (sauf routes partagées)
+      else if (userRole === 'aidant' && inCaregiverGroup && !isSharedRoute) {
         console.log('Aidant in caregiver stack, redirecting to tabs');
         navigate('/(tabs)');
-      } else if (userRole === 'intervenant' && inTabsGroup) {
+      } else if (userRole === 'intervenant' && inTabsGroup && !isSharedRoute) {
         console.log('Intervenant in tabs stack, redirecting to caregiver');
         navigate('/(caregiver)');
       }

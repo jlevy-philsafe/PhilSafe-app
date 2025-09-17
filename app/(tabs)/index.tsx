@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, A
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Heart, Activity, RefreshCw, Bell, Calendar } from 'lucide-react-native';
 import InterventionCard from '@/components/InterventionCard';
-import { useTodayInterventions } from '@/hooks/useInterventions';
+import { useTodayInterventionsWithDetails } from '@/hooks/useInterventionsWithDetails';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useThemeContext } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
@@ -13,13 +13,13 @@ import { router } from 'expo-router';
 export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
-  const { 
-    interventions, 
-    loading, 
-    error, 
+  const {
+    interventions,
+    loading,
+    error,
     refetch,
-    updateInterventionStatus 
-  } = useTodayInterventions();
+    updateInterventionStatus
+  } = useTodayInterventionsWithDetails();
   const { 
     notifications, 
     getRecentNotificationsCount 
@@ -65,8 +65,8 @@ export default function Dashboard() {
 
   // Obtenir le nom du patient principal (premier patient lié)
   const getMainPatientName = () => {
-    if (interventions.length > 0 && interventions[0].patient) {
-      return interventions[0].patient.full_name.split(' ')[0]; // Prénom seulement
+    if (interventions.length > 0 && interventions[0].patient_name) {
+      return interventions[0].patient_name.split(' ')[0]; // Prénom seulement
     }
     return 'Patient';
   };

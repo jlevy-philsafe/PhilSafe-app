@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Clock, User, CheckCircle, AlertCircle, Circle, AlertTriangle, MapPin } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useThemeContext } from '@/context/ThemeContext';
+import { useSessionUser } from '@/context/UserContext';
 import { InterventionWithDetails } from '@/services/supabaseService';
 
 interface InterventionCardProps {
@@ -17,6 +18,7 @@ export default function InterventionCard({
   showIntervenantDetails = true
 }: InterventionCardProps) {
   const { colors } = useThemeContext();
+  const { profile } = useSessionUser();
 
   const getStatusColor = (status: InterventionWithDetails['status']) => {
     switch (status) {
@@ -90,8 +92,17 @@ export default function InterventionCard({
   const isLate = isOverdue(intervention.scheduled_start, intervention.status);
 
   const handleCardPress = () => {
-    // Navigation vers le détail de l'intervention
-    router.push(`/intervention-detail/${intervention.id}`);
+    // Navigation vers le détail de l'intervention selon le rôle de l'utilisateur
+    const userRole = profile?.role;
+
+    if (userRole === 'aidant') {
+      router.push(`/(tabs)/intervention-detail/${intervention.id}` as any);
+    } else if (userRole === 'intervenant') {
+      router.push(`/(caregiver)/intervention-detail/${intervention.id}` as any);
+    } else {
+      // Fallback vers la stack aidant si le rôle n'est pas défini
+      router.push(`/(tabs)/intervention-detail/${intervention.id}` as any);
+    }
   };
 
   const styles = StyleSheet.create({
@@ -153,18 +164,6 @@ export default function InterventionCard({
       fontSize: 12,
       fontWeight: '600',
       color: statusColor,
-    },
-    patientContainer: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: 8,
-    },
-    patientName: {
-      marginLeft: 8,
-      fontSize: 18,
-      fontWeight: '600',
-      color: colors.text,
-      flex: 1,
     },
     intervenantContainer: {
       flexDirection: 'row',
@@ -270,12 +269,6 @@ export default function InterventionCard({
         </View>
       </View>
 
-      <View style={styles.patientContainer}>
-        <User size={20} color={colors.primary} />
-        <Text style={styles.patientName}>
-          {intervention.patient_name}
-        </Text>
-      </View>
 
       {showIntervenantDetails && intervention.intervenant_name && (
         <View style={styles.intervenantContainer}>
