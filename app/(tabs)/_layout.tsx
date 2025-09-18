@@ -81,6 +81,12 @@ export default function TabLayout() {
             href: null,
           }}
         />
+        <Tabs.Screen
+          name="family-visit-detail/[id]"
+          options={{
+            href: null,
+          }}
+        />
       </Tabs>
     </RoleGuard>
   );

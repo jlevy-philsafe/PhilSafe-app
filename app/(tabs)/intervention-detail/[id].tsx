@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -7,7 +7,7 @@ import { useThemeContext } from '@/context/ThemeContext';
 import { useInterventionDetail } from '@/hooks/useInterventionDetail';
 
 export default function InterventionDetailAidant() {
-  const { id } = useLocalSearchParams();
+  const { id, from } = useLocalSearchParams();
   const { colors } = useThemeContext();
 
   const {
@@ -15,6 +15,32 @@ export default function InterventionDetailAidant() {
     loading,
     error
   } = useInterventionDetail(id as string);
+
+
+  // Fonction de navigation de retour explicite
+  const handleGoBack = () => {
+    const fromPage = from as string;
+
+    switch (fromPage) {
+      case 'calendar':
+        router.push('/(tabs)/calendar');
+        break;
+      case 'home':
+        router.push('/(tabs)');
+        break;
+      case 'history':
+        router.push('/(tabs)/history');
+        break;
+      default:
+        // Fallback: essayer router.back() puis home si échec
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.push('/(tabs)');
+        }
+        break;
+    }
+  };
 
   const getStatusInfo = (status: string) => {
     switch (status) {
@@ -237,7 +263,7 @@ export default function InterventionDetailAidant() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
             <ArrowLeft size={24} color={colors.text} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Détail de l'intervention</Text>
@@ -254,7 +280,7 @@ export default function InterventionDetailAidant() {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
             <ArrowLeft size={24} color={colors.text} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Détail de l'intervention</Text>
@@ -262,7 +288,7 @@ export default function InterventionDetailAidant() {
         </View>
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{error || 'Intervention introuvable'}</Text>
-          <TouchableOpacity style={[styles.retryButton, { backgroundColor: colors.primary }]} onPress={() => router.back()}>
+          <TouchableOpacity style={[styles.retryButton, { backgroundColor: colors.primary }]} onPress={handleGoBack}>
             <Text style={styles.retryButtonText}>Retour</Text>
           </TouchableOpacity>
         </View>
@@ -275,7 +301,7 @@ export default function InterventionDetailAidant() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
           <ArrowLeft size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>Détail de l'intervention</Text>

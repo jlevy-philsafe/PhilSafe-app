@@ -441,6 +441,7 @@ export default function CalendarScreen() {
                 intervention={intervention}
                 onStatusUpdate={updateInterventionStatus}
                 showIntervenantDetails={true}
+                from="calendar"
               />
             ))}
             
@@ -449,7 +450,7 @@ export default function CalendarScreen() {
               <TouchableOpacity 
                 key={familyVisit.id} 
                 style={[styles.visitItem, styles.familyVisit, { backgroundColor: colors.surface }]}
-                onPress={() => router.push(`/family-visit-detail/${familyVisit.id}`)}
+                onPress={() => router.push(`/(tabs)/family-visit-detail/${familyVisit.id}?from=calendar`)}
               >
                 <View style={styles.visitTime}>
                   <Clock size={16} color="#8B5CF6" />

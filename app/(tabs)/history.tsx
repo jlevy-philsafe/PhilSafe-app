@@ -1,26 +1,21 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, Clock, User, MapPin } from 'lucide-react-native';
+import { Calendar, Clock, User, MapPin, CircleCheck, TriangleAlert as AlertTriangle } from 'lucide-react-native';
+import { router } from 'expo-router';
 import { useThemeContext } from '@/context/ThemeContext';
-import { useVisits } from '@/context/VisitContext';
-import { caregivers } from '@/data/mockData';
+import { useInterventionHistoryWithDetails } from '@/hooks/useInterventionsWithDetails';
 
 export default function HistoryScreen() {
   const { colors } = useThemeContext();
-  const { visits } = useVisits();
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+  const { interventions, loading, error } = useInterventionHistoryWithDetails();
 
-  // Filtrer les visites passées
-  const pastVisits = visits.filter(visit => {
-    const visitDate = new Date(visit.date);
-    const today = new Date();
-    return visitDate < today;
-  }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-  const getCaregiverById = (id: string) => {
-    return caregivers.find(c => c.id === id);
-  };
+  // Trier les interventions du plus récent au plus ancien
+  const pastInterventions = React.useMemo(() => {
+    return [...interventions].sort((a, b) =>
+      new Date(b.scheduled_start).getTime() - new Date(a.scheduled_start).getTime()
+    );
+  }, [interventions]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -30,6 +25,47 @@ export default function HistoryScreen() {
       month: 'long',
       year: 'numeric'
     });
+  };
+
+  const formatTime = (datetime: string) => {
+    return new Date(datetime).toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const formatTimeRange = (start: string, end: string) => {
+    return `${formatTime(start)} - ${formatTime(end)}`;
+  };
+
+  const handleInterventionPress = (interventionId: string) => {
+    router.push(`/(tabs)/intervention-detail/${interventionId}?from=history`);
+  };
+
+  const getStatusInfo = (status: string) => {
+    switch (status) {
+      case 'done':
+        return {
+          icon: <CircleCheck size={16} color="#10B981" />,
+          text: 'Terminée',
+          color: '#10B981',
+          bgColor: '#D1FAE5',
+        };
+      case 'missed':
+        return {
+          icon: <AlertTriangle size={16} color="#EF4444" />,
+          text: 'Manquée',
+          color: '#EF4444',
+          bgColor: '#FEE2E2',
+        };
+      default:
+        return {
+          icon: <CircleCheck size={16} color="#10B981" />,
+          text: 'Terminée',
+          color: '#10B981',
+          bgColor: '#D1FAE5',
+        };
+    }
   };
 
   const styles = StyleSheet.create({
@@ -79,12 +115,16 @@ export default function HistoryScreen() {
       fontWeight: '500',
     },
     visitStatus: {
-      fontSize: 12,
-      fontWeight: '600',
+      flexDirection: 'row',
+      alignItems: 'center',
       paddingHorizontal: 8,
       paddingVertical: 4,
       borderRadius: 6,
-      overflow: 'hidden',
+      gap: 4,
+    },
+    statusText: {
+      fontSize: 12,
+      fontWeight: '600',
     },
     completedStatus: {
       backgroundColor: colors.success + '20',
@@ -115,6 +155,12 @@ export default function HistoryScreen() {
       color: colors.textSecondary,
       textAlign: 'center',
     },
+    notesText: {
+      fontSize: 14,
+      color: colors.textTertiary,
+      fontStyle: 'italic',
+      marginLeft: 24,
+    },
   });
 
   return (
@@ -122,49 +168,74 @@ export default function HistoryScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Historique</Text>
         <Text style={styles.subtitle}>
-          {pastVisits.length} visite{pastVisits.length > 1 ? 's' : ''} effectuée{pastVisits.length > 1 ? 's' : ''}
+          {pastInterventions.length} intervention{pastInterventions.length > 1 ? 's' : ''} effectuée{pastInterventions.length > 1 ? 's' : ''}
         </Text>
       </View>
 
       <ScrollView style={styles.scrollView}>
         <View style={styles.section}>
-          {pastVisits.length > 0 ? (
-            pastVisits.map(visit => {
-              const caregiver = getCaregiverById(visit.caregiverId);
-              if (!caregiver) return null;
+          {loading ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyText}>Chargement de l'historique...</Text>
+            </View>
+          ) : error ? (
+            <View style={styles.emptyState}>
+              <Text style={[styles.emptyText, { color: colors.error }]}>
+                Erreur lors du chargement de l'historique
+              </Text>
+            </View>
+          ) : pastInterventions.length > 0 ? (
+            pastInterventions.map(intervention => {
+              const statusInfo = getStatusInfo(intervention.status);
 
               return (
-                <TouchableOpacity key={visit.id} style={styles.visitCard}>
+                <TouchableOpacity
+                  key={intervention.id}
+                  style={styles.visitCard}
+                  onPress={() => handleInterventionPress(intervention.id)}
+                >
                   <View style={styles.visitHeader}>
                     <Text style={styles.visitDate}>
-                      {formatDate(visit.date)}
+                      {formatDate(intervention.scheduled_start)}
                     </Text>
-                    <Text style={[styles.visitStatus, styles.completedStatus]}>
-                      Terminée
-                    </Text>
+                    <View style={[styles.visitStatus, { backgroundColor: statusInfo.bgColor }]}>
+                      {statusInfo.icon}
+                      <Text style={[styles.statusText, { color: statusInfo.color }]}>
+                        {statusInfo.text}
+                      </Text>
+                    </View>
                   </View>
-                  
+
                   <View style={styles.visitInfo}>
                     <View style={styles.infoRow}>
                       <Clock size={16} color={colors.textSecondary} />
                       <Text style={styles.infoText}>
-                        {visit.time} - {visit.type}
+                        {formatTimeRange(intervention.scheduled_start, intervention.scheduled_end)}
                       </Text>
                     </View>
-                    
+
                     <View style={styles.infoRow}>
                       <User size={16} color={colors.textSecondary} />
                       <Text style={styles.infoText}>
-                        {caregiver.name} - {caregiver.role}
+                        {intervention.intervenant_name}
+                        {intervention.intervenant_speciality && ` - ${intervention.intervenant_speciality}`}
                       </Text>
                     </View>
-                    
+
                     <View style={styles.infoRow}>
                       <MapPin size={16} color={colors.textSecondary} />
                       <Text style={styles.infoText}>
-                        Domicile
+                        {intervention.patient_name}
                       </Text>
                     </View>
+
+                    {intervention.notes && intervention.notes.length > 0 && (
+                      <View style={styles.infoRow}>
+                        <Text style={styles.notesText}>
+                          {intervention.notes.join(', ')}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 </TouchableOpacity>
               );
@@ -173,7 +244,7 @@ export default function HistoryScreen() {
             <View style={styles.emptyState}>
               <Calendar size={48} color={colors.textTertiary} />
               <Text style={styles.emptyText}>
-                Aucune visite dans l'historique
+                Aucune intervention dans l'historique
               </Text>
             </View>
           )}

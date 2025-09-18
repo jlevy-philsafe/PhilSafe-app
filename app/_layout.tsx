@@ -15,6 +15,8 @@ function AuthNavigator() {
   const router = useRouter();
   const segments = useSegments();
   const [isMounted, setIsMounted] = useState(false);
+  const [lastNavigationPath, setLastNavigationPath] = useState<string | null>(null);
+  const [navigationInProgress, setNavigationInProgress] = useState(false);
 
   // Log pour debugging - affiche l'état à chaque changement (commenté pour réduire le bruit)
   // console.log('🔍 AuthNavigator render:', {
@@ -41,16 +43,6 @@ function AuthNavigator() {
     // Vérification supplémentaire pour s'assurer que le router est prêt
     if (!router) return;
     
-    console.log('AuthNavigator - State:', { 
-      hasSession: !!session, 
-      sessionUserId: session?.user?.id,
-      profileRole: profile?.role, 
-      profileFullName: profile?.full_name,
-      isProfileComplete,
-      loading,
-      isMounted,
-      segments
-    });
 
     // Navigation conditionnelle basée sur l'état d'authentification
     const inAuthGroup = segments[0] === 'auth' || segments[0] === 'login' || segments[0] === 'signup';
@@ -60,49 +52,59 @@ function AuthNavigator() {
     const tabsRoutes = ['(tabs)'];
     const caregiverRoutes = ['(caregiver)'];
 
-    const inTabsGroup = tabsRoutes.includes(segments[0]);
-    const inCaregiverGroup = caregiverRoutes.includes(segments[0]);
+    // Fonction pour détecter si on est dans la stack tabs (y compris sous-routes)
+    const inTabsGroup = segments[0] === '(tabs)';
+    const inCaregiverGroup = segments[0] === '(caregiver)';
     const inDevRoute = segments[0] === 'debug' || segments[0] === 'admin' || segments[0] === 'import-diagnostic';
 
     // Utiliser setTimeout pour s'assurer que la navigation se fait après le rendu
     const navigate = (path: string) => {
-      // Double vérification avant navigation
-      if (!isMounted || !router) {
-        console.log('⚠️ Navigation annulée - composant non monté ou router indisponible');
+      // Vérification de navigation en double
+      if (navigationInProgress) {
         return;
       }
-      
+
+      if (lastNavigationPath === path) {
+        return;
+      }
+
+      // Double vérification avant navigation
+      if (!isMounted || !router) {
+        return;
+      }
+
+      setNavigationInProgress(true);
+      setLastNavigationPath(path);
+
       setTimeout(() => {
         // Vérification finale avant navigation
         if (!isMounted || !router) {
-          console.log('⚠️ Navigation annulée dans setTimeout - composant non monté');
+          setNavigationInProgress(false);
           return;
         }
-        console.log('Navigating to:', path);
         try {
           router.replace(path);
-        } catch (error) {
-          console.log('❌ Erreur de navigation:', error);
+        } finally {
+          setNavigationInProgress(false);
+          // Reset après un délai pour permettre une nouvelle navigation si nécessaire
+          setTimeout(() => setLastNavigationPath(null), 2000);
         }
-      }, 500); // Délai augmenté à 500ms pour éviter l'erreur de navigation avant montage
+      }, 100);
     };
 
     // Pas de session → page de connexion
     if (!session && !inAuthGroup) {
-      console.log('No session, redirecting to auth');
       navigate('/auth');
       return;
     }
 
     // Session mais pas de profil chargé → attendre le chargement du profil
     if (session && !profile) {
-      console.log('⏳ Session exists but profile not loaded yet, waiting...');
       return;
     }
 
     // Session + profil incomplet → page de complétion
     if (session && profile && !isProfileComplete && !inCompleteProfile) {
-      console.log('✅ Session exists but profile incomplete, redirecting to complete-profile');
       navigate('/complete-profile');
       return;
     }
@@ -111,23 +113,30 @@ function AuthNavigator() {
     if (session && profile && isProfileComplete && !inDevRoute) {
       const userRole = profile.role;
 
-      // Routes partagées accessibles par tous les rôles
-      const isSharedRoute = segments[1] === 'intervention-detail';
+      // Détection complète des pages détail - EXEMPTION TOTALE
+      const isDetailPage = segments.some(segment =>
+        segment === 'intervention-detail' ||
+        segment === 'family-visit-detail' ||
+        segment.includes('intervention-detail') ||
+        segment.includes('family-visit-detail') ||
+        segment.includes('-detail') || // Toute page avec -detail
+        segment.startsWith('[id]') // Toute page avec paramètre dynamique
+      );
+
+      // Routes partagées accessibles par tous les rôles - Approche plus robuste
+      const isSharedRoute = isDetailPage; // Toutes les pages détail sont partagées
+
 
       // Vérifier si l'utilisateur est dans la bonne stack selon son rôle
       if (userRole === 'aidant' && !inTabsGroup && !isSharedRoute) {
-        console.log('Aidant role detected, redirecting to tabs');
         navigate('/(tabs)');
       } else if (userRole === 'intervenant' && !inCaregiverGroup && !isSharedRoute) {
-        console.log('Intervenant role detected, redirecting to caregiver');
         navigate('/(caregiver)');
       }
       // Si l'utilisateur aidant est dans la stack intervenant ou vice versa, rediriger (sauf routes partagées)
       else if (userRole === 'aidant' && inCaregiverGroup && !isSharedRoute) {
-        console.log('Aidant in caregiver stack, redirecting to tabs');
         navigate('/(tabs)');
       } else if (userRole === 'intervenant' && inTabsGroup && !isSharedRoute) {
-        console.log('Intervenant in tabs stack, redirecting to caregiver');
         navigate('/(caregiver)');
       }
     }

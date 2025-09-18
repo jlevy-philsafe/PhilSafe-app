@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Modal, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Settings, User, Bell, Heart, Phone, Mail, Shield, CircleHelp as HelpCircle, ChevronRight, TestTube, Activity } from 'lucide-react-native';
+import { Settings, User, Bell, Heart, Phone, Mail, Shield, CircleHelp as HelpCircle, ChevronRight, TestTube, Activity, Edit2, Save, X } from 'lucide-react-native';
 import { Users, UserCheck, LogOut } from 'lucide-react-native';
 import NotificationService from '@/utils/notifications';
 import { Notification } from '@/types';
@@ -11,12 +11,19 @@ import { useSessionUser, useUser } from '@/context/UserContext';
 import { useRoleNavigation } from '@/hooks/useRoleNavigation';
 import { useRouter } from 'expo-router';
 import ThemeToggle from '@/components/ThemeToggle';
-import RoleTestingPanel from '@/components/RoleTestingPanel';
 
 export default function SettingsScreen() {
   const [notificationsEnabled, setNotificationsEnabled] = React.useState(true);
   const [emergencyAlertsEnabled, setEmergencyAlertsEnabled] = React.useState(true);
-  const [showRoleTesting, setShowRoleTesting] = React.useState(__DEV__); // Afficher seulement en dev
+
+  // États pour l'édition de profil
+  const [editingName, setEditingName] = React.useState(false);
+  const [editingPhone, setEditingPhone] = React.useState(false);
+  const [editingEmail, setEditingEmail] = React.useState(false);
+  const [tempName, setTempName] = React.useState('');
+  const [tempPhone, setTempPhone] = React.useState('');
+  const [tempEmail, setTempEmail] = React.useState('');
+  const [updating, setUpdating] = React.useState(false);
   const { colors } = useThemeContext();
   const { signOut } = useAuth();
   const { profile } = useSessionUser();
@@ -37,12 +44,69 @@ export default function SettingsScreen() {
     NotificationService.getInstance().simulateNotification(testNotification);
   };
 
-  const openImportDiagnostic = () => {
-    router.push('/import-diagnostic');
-  };
 
   const handleSignOut = async () => {
     await signOut();
+  };
+
+  // Fonctions d'édition de profil
+  const startEditingName = () => {
+    setTempName(profile?.full_name || '');
+    setEditingName(true);
+  };
+
+  const startEditingPhone = () => {
+    setTempPhone(profile?.phone_number || '');
+    setEditingPhone(true);
+  };
+
+  const startEditingEmail = () => {
+    setTempEmail(profile?.email || '');
+    setEditingEmail(true);
+  };
+
+  const cancelEditing = () => {
+    setEditingName(false);
+    setEditingPhone(false);
+    setEditingEmail(false);
+    setTempName('');
+    setTempPhone('');
+    setTempEmail('');
+  };
+
+  const validateEmail = (email: string) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
+
+  const updateProfileField = async (field: 'full_name' | 'phone_number' | 'email', value: string) => {
+    try {
+      setUpdating(true);
+
+      // Validation
+      if (field === 'full_name' && !value.trim()) {
+        Alert.alert('Erreur', 'Le nom ne peut pas être vide');
+        return;
+      }
+
+      if (field === 'email' && !validateEmail(value)) {
+        Alert.alert('Erreur', 'Veuillez entrer un email valide');
+        return;
+      }
+
+      const result = await updateUserProfile({ [field]: value });
+
+      if (result.error) {
+        Alert.alert('Erreur', result.error);
+      } else {
+        Alert.alert('Succès', 'Profil mis à jour avec succès');
+        cancelEditing();
+      }
+    } catch (error) {
+      Alert.alert('Erreur', 'Une erreur est survenue lors de la mise à jour');
+    } finally {
+      setUpdating(false);
+    }
   };
 
   const handleRoleUpdate = async (newRole: 'intervenant' | 'aidant') => {
@@ -271,6 +335,74 @@ export default function SettingsScreen() {
       marginTop: 4,
       textAlign: 'center',
     },
+    // Styles pour les modales
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+    },
+    modalContent: {
+      width: '100%',
+      maxWidth: 400,
+      borderRadius: 12,
+      padding: 20,
+      elevation: 5,
+      shadowColor: '#000',
+      shadowOffset: {
+        width: 0,
+        height: 2,
+      },
+      shadowOpacity: 0.25,
+      shadowRadius: 3.84,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: '600',
+    },
+    modalInput: {
+      borderWidth: 1,
+      borderRadius: 8,
+      padding: 12,
+      fontSize: 16,
+      marginBottom: 20,
+    },
+    modalButtons: {
+      flexDirection: 'row',
+      gap: 12,
+    },
+    modalButton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 12,
+      paddingHorizontal: 20,
+      borderRadius: 8,
+      gap: 8,
+    },
+    cancelButton: {
+      borderWidth: 1,
+    },
+    saveButton: {
+      backgroundColor: '#3B82F6',
+    },
+    cancelButtonText: {
+      fontSize: 14,
+      fontWeight: '500',
+    },
+    saveButtonText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: '#FFFFFF',
+    },
   });
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -295,16 +427,22 @@ export default function SettingsScreen() {
             icon={<User size={20} color="#6B7280" />}
             title={profile?.full_name || 'Utilisateur'}
             subtitle={profile?.role === 'aidant' ? 'Proche aidant' : 'Professionnel de santé'}
+            onPress={startEditingName}
+            rightElement={<Edit2 size={16} color={colors.textSecondary} />}
           />
           <SettingItem
             icon={<Phone size={20} color="#6B7280" />}
             title="Téléphone"
             subtitle={profile?.phone_number || 'Non renseigné'}
+            onPress={startEditingPhone}
+            rightElement={<Edit2 size={16} color={colors.textSecondary} />}
           />
           <SettingItem
             icon={<Mail size={20} color="#6B7280" />}
             title="Email"
             subtitle={profile?.email || 'Non renseigné'}
+            onPress={startEditingEmail}
+            rightElement={<Edit2 size={16} color={colors.textSecondary} />}
           />
         </View>
 
@@ -355,14 +493,6 @@ export default function SettingsScreen() {
             subtitle="Tester les notifications push"
             onPress={triggerTestNotification}
           />
-          {__DEV__ && (
-            <SettingItem
-              icon={<Activity size={20} color="#3B82F6" />}
-              title="Diagnostic d'import"
-              subtitle="Tester l'import de calendriers"
-              onPress={openImportDiagnostic}
-            />
-          )}
           <SettingItem
             icon={<HelpCircle size={20} color="#6B7280" />}
             title="Centre d'aide"
@@ -385,10 +515,6 @@ export default function SettingsScreen() {
           />
         </View>
 
-        {/* Panel de test pour les rôles (DEV uniquement) */}
-        {showRoleTesting && (
-          <RoleTestingPanel onClose={() => setShowRoleTesting(false)} />
-        )}
 
         <View style={styles.footer}>
           <Text style={[styles.appVersion, { color: colors.textTertiary }]}>PhilSafe v1.0.0</Text>
@@ -397,6 +523,132 @@ export default function SettingsScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      {/* Modal d'édition du nom */}
+      <Modal visible={editingName} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Modifier le nom</Text>
+              <TouchableOpacity onPress={cancelEditing}>
+                <X size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={[styles.modalInput, { color: colors.text, borderColor: colors.border }]}
+              value={tempName}
+              onChangeText={setTempName}
+              placeholder="Votre nom complet"
+              placeholderTextColor={colors.textSecondary}
+              autoFocus
+            />
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.cancelButton, { borderColor: colors.border }]}
+                onPress={cancelEditing}
+                disabled={updating}
+              >
+                <Text style={[styles.cancelButtonText, { color: colors.textSecondary }]}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.saveButton, { backgroundColor: colors.primary }]}
+                onPress={() => updateProfileField('full_name', tempName)}
+                disabled={updating || !tempName.trim()}
+              >
+                <Save size={16} color="#FFFFFF" />
+                <Text style={styles.saveButtonText}>
+                  {updating ? 'Sauvegarde...' : 'Sauvegarder'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal d'édition du téléphone */}
+      <Modal visible={editingPhone} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Modifier le téléphone</Text>
+              <TouchableOpacity onPress={cancelEditing}>
+                <X size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={[styles.modalInput, { color: colors.text, borderColor: colors.border }]}
+              value={tempPhone}
+              onChangeText={setTempPhone}
+              placeholder="Votre numéro de téléphone"
+              placeholderTextColor={colors.textSecondary}
+              keyboardType="phone-pad"
+              autoFocus
+            />
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.cancelButton, { borderColor: colors.border }]}
+                onPress={cancelEditing}
+                disabled={updating}
+              >
+                <Text style={[styles.cancelButtonText, { color: colors.textSecondary }]}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.saveButton, { backgroundColor: colors.primary }]}
+                onPress={() => updateProfileField('phone_number', tempPhone)}
+                disabled={updating}
+              >
+                <Save size={16} color="#FFFFFF" />
+                <Text style={styles.saveButtonText}>
+                  {updating ? 'Sauvegarde...' : 'Sauvegarder'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal d'édition de l'email */}
+      <Modal visible={editingEmail} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>Modifier l'email</Text>
+              <TouchableOpacity onPress={cancelEditing}>
+                <X size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <TextInput
+              style={[styles.modalInput, { color: colors.text, borderColor: colors.border }]}
+              value={tempEmail}
+              onChangeText={setTempEmail}
+              placeholder="Votre adresse email"
+              placeholderTextColor={colors.textSecondary}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoFocus
+            />
+            <View style={styles.modalButtons}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.cancelButton, { borderColor: colors.border }]}
+                onPress={cancelEditing}
+                disabled={updating}
+              >
+                <Text style={[styles.cancelButtonText, { color: colors.textSecondary }]}>Annuler</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.saveButton, { backgroundColor: colors.primary }]}
+                onPress={() => updateProfileField('email', tempEmail)}
+                disabled={updating || !tempEmail.trim()}
+              >
+                <Save size={16} color="#FFFFFF" />
+                <Text style={styles.saveButtonText}>
+                  {updating ? 'Sauvegarde...' : 'Sauvegarder'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

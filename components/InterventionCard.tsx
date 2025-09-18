@@ -10,12 +10,14 @@ interface InterventionCardProps {
   intervention: InterventionWithDetails;
   onStatusUpdate?: (interventionId: string, status: 'planned' | 'done' | 'missed') => void;
   showIntervenantDetails?: boolean;
+  from?: string; // Page source pour la navigation de retour
 }
 
 export default function InterventionCard({
   intervention,
   onStatusUpdate,
-  showIntervenantDetails = true
+  showIntervenantDetails = true,
+  from = 'home'
 }: InterventionCardProps) {
   const { colors } = useThemeContext();
   const { profile } = useSessionUser();
@@ -96,12 +98,12 @@ export default function InterventionCard({
     const userRole = profile?.role;
 
     if (userRole === 'aidant') {
-      router.push(`/(tabs)/intervention-detail/${intervention.id}` as any);
+      router.push(`/(tabs)/intervention-detail/${intervention.id}?from=${from}` as any);
     } else if (userRole === 'intervenant') {
-      router.push(`/(caregiver)/intervention-detail/${intervention.id}` as any);
+      router.push(`/(caregiver)/intervention-detail/${intervention.id}?from=${from}` as any);
     } else {
       // Fallback vers la stack aidant si le rôle n'est pas défini
-      router.push(`/(tabs)/intervention-detail/${intervention.id}` as any);
+      router.push(`/(tabs)/intervention-detail/${intervention.id}?from=${from}` as any);
     }
   };
 

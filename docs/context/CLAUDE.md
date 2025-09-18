@@ -623,8 +623,119 @@ philsafe/docs/
 - Décompte unifié des événements par jour
 - Navigation fonctionnelle vers détails spécifiques
 
+## 🔙 Correction Navigation Retour - TERMINÉE (18 septembre 2025)
+
+### ✅ Problème de router.back() résolu
+
+**Problème identifié :**
+- `router.back()` dans les pages détail renvoyait vers la home au lieu de la page source
+- Expo Router perdait la stack de navigation dans les nested routes
+- Navigation : Calendrier → Détail → Retour = Home ❌ (au lieu de Calendrier)
+
+**Solution implémentée :**
+- **Navigation explicite avec paramètre source** remplace `router.back()`
+- Paramètre `from` passé dans l'URL pour tracer la page source
+- Fonction `handleGoBack()` intelligente dans chaque page détail
+
+### Architecture de navigation explicite
+
+**Fichiers modifiés :**
+- ✅ `components/InterventionCard.tsx` - Ajout paramètre `from?: string`
+- ✅ `app/(tabs)/calendar.tsx` - Navigation avec `?from=calendar`
+- ✅ `app/(tabs)/index.tsx` - Navigation avec `?from=home`
+- ✅ `app/(tabs)/intervention-detail/[id].tsx` - Navigation explicite
+- ✅ `app/(tabs)/family-visit-detail/[id].tsx` - Navigation explicite
+
+**Logique de retour :**
+```typescript
+const handleGoBack = () => {
+  switch (fromPage) {
+    case 'calendar': router.push('/(tabs)/calendar'); break;
+    case 'home': router.push('/(tabs)'); break;
+    default: // Fallback vers router.back() puis home
+  }
+};
+```
+
+**URLs avec paramètre source :**
+- `/(tabs)/intervention-detail/123?from=calendar`
+- `/(tabs)/family-visit-detail/456?from=home`
+
+### Comportement validé
+- ✅ **Calendrier → Intervention → Retour = Calendrier**
+- ✅ **Calendrier → Visite familiale → Retour = Calendrier**
+- ✅ **Home → Intervention → Retour = Home**
+- ✅ **Logs diagnostiques** pour tracer la navigation
+
+### Diagnostics AuthNavigator améliorés
+
+**Protections ajoutées :**
+- ✅ **Anti-double navigation** : Évite les navigations en double
+- ✅ **Logs détaillés** : Trace complète des segments et décisions
+- ✅ **Détection robuste** : Pages détail exemptées des redirections automatiques
+
 ### 🚀 Commande de lancement
 ```bash
 cd C:\Users\jlevy\PhilSafe\philsafe-1
 npx expo start --tunnel
 ```
+
+## 📄 Amélioration Page Historique - TERMINÉE (18 septembre 2025)
+
+### ✅ Migration données et navigation
+
+**Travail effectué :**
+- ✅ **Migration Supabase** : Remplacement mock data par hook `useInterventionHistoryWithDetails`
+- ✅ **Navigation fonctionnelle** : Clic sur cards → page détail avec paramètre `from=history`
+- ✅ **Affichage horaires** : Fonction `formatTimeRange()` pour afficher début-fin interventions
+- ✅ **Tri chronologique** : Interventions du plus récent au plus ancien avec `useMemo`
+
+**Fonctionnalités ajoutées :**
+- Navigation : `Historique → Détail → Retour = Historique` ✅
+- Horaires complets affichés sur chaque card d'intervention
+- Intégration parfaite avec le système de navigation explicite existant
+
+**Fichier modifié :**
+- ✅ `app/(tabs)/history.tsx` - Migration complète vers données Supabase
+
+## ⚙️ Refactoring Page Settings - TERMINÉ (18 septembre 2025)
+
+### ✅ Nettoyage debug et édition profil
+
+**1. Suppression fonctionnalités debug :**
+- ❌ **Import diagnostic** : Supprimé "Tester l'import de calendriers" de la section Support
+- ❌ **RoleTestingPanel** : Supprimé panel de test des rôles et tous ses états
+- ❌ **Fonction openImportDiagnostic** : Supprimée complètement
+
+**2. Implémentation édition profil :**
+- ✅ **Modales d'édition** : Nom, téléphone, email avec TextInput et validation
+- ✅ **Intégration Supabase** : Utilisation hook `updateUserProfile` existant
+- ✅ **Validation robuste** : Email regex, nom non-vide, gestion erreurs
+- ✅ **UX complète** : États de chargement, boutons Annuler/Sauvegarder, notifications succès/échec
+- ✅ **Icônes éditables** : Icône Edit2 sur chaque champ pour indiquer l'édition possible
+
+**Architecture modales :**
+```typescript
+// États de gestion
+const [editingName, setEditingName] = useState(false);
+const [tempName, setTempName] = useState('');
+const [updating, setUpdating] = useState(false);
+
+// Validation et sauvegarde
+const updateProfileField = async (field, value) => {
+  const result = await updateUserProfile({ [field]: value });
+  // Gestion erreurs + notifications
+};
+```
+
+**Fonctionnalités par champ :**
+- **Nom** : Validation non-vide, sauvegarde immédiate
+- **Téléphone** : Clavier numérique, sauvegarde optionnelle
+- **Email** : Validation regex, clavier email, sauvegarde avec vérification
+
+**Fichier modifié :**
+- ✅ `app/(tabs)/settings.tsx` - Refactoring complet debug + édition profil
+
+### Logs debug navigation nettoyés
+- ✅ **AuthNavigator** : Suppression de tous les logs de diagnostic navigation
+- ✅ **Code propre** : Application prête pour production sans éléments debug

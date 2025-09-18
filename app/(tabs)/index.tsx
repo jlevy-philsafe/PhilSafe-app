@@ -330,10 +330,11 @@ export default function Dashboard() {
           ) : interventions.length > 0 ? (
             <>
               {interventions.map(intervention => (
-                <InterventionCard 
-                  key={intervention.id} 
+                <InterventionCard
+                  key={intervention.id}
                   intervention={intervention}
                   onStatusUpdate={handleInterventionStatusUpdate}
+                  from="home"
                 />
               ))}
               {loading && (

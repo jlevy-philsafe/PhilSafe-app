@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
@@ -7,9 +7,35 @@ import { useThemeContext } from '@/context/ThemeContext';
 import { useFamilyVisits } from '@/hooks/useFamilyVisits';
 
 export default function FamilyVisitDetail() {
-  const { id } = useLocalSearchParams();
+  const { id, from } = useLocalSearchParams();
   const { colors } = useThemeContext();
   const { familyVisits, loading } = useFamilyVisits();
+
+
+  // Fonction de navigation de retour explicite
+  const handleGoBack = () => {
+    const fromPage = from as string;
+
+    switch (fromPage) {
+      case 'calendar':
+        router.push('/(tabs)/calendar');
+        break;
+      case 'home':
+        router.push('/(tabs)');
+        break;
+      case 'history':
+        router.push('/(tabs)/history');
+        break;
+      default:
+        // Fallback: essayer router.back() puis home si échec
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.push('/(tabs)');
+        }
+        break;
+    }
+  };
 
   // Trouver la venue familiale par ID
   const familyVisit = familyVisits.find(visit => visit.id === id);
@@ -165,7 +191,7 @@ export default function FamilyVisitDetail() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
             <ArrowLeft size={24} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Venue familiale</Text>
@@ -182,7 +208,7 @@ export default function FamilyVisitDetail() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
             <ArrowLeft size={24} color={colors.text} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Venue familiale</Text>
@@ -198,7 +224,7 @@ export default function FamilyVisitDetail() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+        <TouchableOpacity onPress={handleGoBack} style={styles.backButton}>
           <ArrowLeft size={24} color={colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Venue familiale</Text>
