@@ -75,6 +75,12 @@ export default function TabLayout() {
             ),
           }}
         />
+        <Tabs.Screen
+          name="intervention-detail/[id]"
+          options={{
+            href: null,
+          }}
+        />
       </Tabs>
     </RoleGuard>
   );

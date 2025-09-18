@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, TextInput, ScrollView, Platform, Alert } from 'react-native';
 import { X, Calendar, Clock, User, MessageSquare, ChevronDown } from 'lucide-react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { FamilyVisit } from '@/types';
+import { FamilyVisit, CreateFamilyVisitData } from '@/types';
 import { useThemeContext } from '@/context/ThemeContext';
+import { useSessionUser } from '@/context/UserContext';
+import { supabaseService } from '@/services/supabaseService';
 
 interface AddFamilyVisitModalProps {
   visible: boolean;
@@ -19,18 +21,45 @@ export default function AddFamilyVisitModal({
   selectedDate 
 }: AddFamilyVisitModalProps) {
   const { colors } = useThemeContext();
+  const { profile } = useSessionUser();
+  
   const [name, setName] = useState('');
   const [date, setDate] = useState(selectedDate || new Date());
   const [startTime, setStartTime] = useState(new Date());
   const [endTime, setEndTime] = useState(new Date());
   const [type, setType] = useState<FamilyVisit['type']>('visite');
   const [notes, setNotes] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [patientId, setPatientId] = useState<string | null>(null);
   
   // États pour contrôler l'affichage des pickers
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showStartTimePicker, setShowStartTimePicker] = useState(false);
   const [showEndTimePicker, setShowEndTimePicker] = useState(false);
   const [hasEndTime, setHasEndTime] = useState(false);
+
+  // Récupérer le patient lié à l'aidant connecté
+  useEffect(() => {
+    if (!visible || !profile?.id || profile.role !== 'aidant') return;
+
+    const fetchPatient = async () => {
+      try {
+        const links = await supabaseService.getAidantPatientLinks(profile.id);
+        if (links && links.length > 0) {
+          // Pour l'instant, on prend le premier patient lié
+          // TODO: Dans le futur, on pourrait permettre de choisir le patient
+          setPatientId(links[0].patient_id);
+        } else {
+          Alert.alert('Erreur', 'Aucun patient associé à votre compte.');
+        }
+      } catch (error) {
+        console.error('Erreur lors de la récupération du patient:', error);
+        Alert.alert('Erreur', 'Impossible de récupérer les informations du patient.');
+      }
+    };
+
+    fetchPatient();
+  }, [visible, profile?.id, profile?.role]);
 
   const visitTypes = [
     { value: 'visite', label: 'Visite' },
@@ -77,19 +106,49 @@ export default function AddFamilyVisitModal({
     }
   };
 
-  const handleSubmit = () => {
-    const newFamilyVisit: FamilyVisit = {
-      id: Date.now().toString(),
-      name: name || undefined,
-      date: date.toISOString().split('T')[0],
-      startTime: formatTime(startTime),
-      endTime: hasEndTime ? formatTime(endTime) : undefined,
-      type,
-      notes: notes || undefined
-    };
+  const handleSubmit = async () => {
+    if (!patientId) {
+      Alert.alert('Erreur', 'Aucun patient sélectionné.');
+      return;
+    }
 
-    onAdd(newFamilyVisit);
-    handleClose();
+    setLoading(true);
+
+    try {
+      // Préparer les données pour Supabase
+      const familyVisitData: CreateFamilyVisitData = {
+        patient_id: patientId,
+        visitor_name: name || undefined,
+        visit_date: date.toISOString().split('T')[0],
+        start_time: formatTime(startTime) + ':00', // Ajouter les secondes
+        end_time: hasEndTime ? formatTime(endTime) + ':00' : undefined,
+        visit_type: type,
+        notes: notes || undefined
+      };
+
+      // Créer la venue familiale dans Supabase
+      const createdVisit = await supabaseService.createFamilyVisit(familyVisitData, profile!.id);
+
+      // Convertir vers le format legacy pour le callback
+      const legacyVisit: FamilyVisit = {
+        id: createdVisit.id,
+        name: createdVisit.visitor_name,
+        date: createdVisit.visit_date,
+        startTime: createdVisit.start_time.substring(0, 5), // HH:MM:SS -> HH:MM
+        endTime: createdVisit.end_time ? createdVisit.end_time.substring(0, 5) : undefined,
+        type: createdVisit.visit_type,
+        notes: createdVisit.notes
+      };
+
+      onAdd(legacyVisit);
+      handleClose();
+      Alert.alert('Succès', 'Venue familiale ajoutée avec succès !');
+    } catch (error) {
+      console.error('Erreur lors de la création de la venue familiale:', error);
+      Alert.alert('Erreur', 'Impossible de créer la venue familiale. Veuillez réessayer.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleClose = () => {
@@ -104,6 +163,8 @@ export default function AddFamilyVisitModal({
     setShowDatePicker(false);
     setShowStartTimePicker(false);
     setShowEndTimePicker(false);
+    setPatientId(null);
+    setLoading(false);
     onClose();
   };
 
@@ -432,11 +493,17 @@ export default function AddFamilyVisitModal({
         </ScrollView>
 
         <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-          <TouchableOpacity style={[styles.cancelButton, { backgroundColor: colors.surfaceSecondary }]} onPress={handleClose}>
+          <TouchableOpacity style={[styles.cancelButton, { backgroundColor: colors.surfaceSecondary }]} onPress={handleClose} disabled={loading}>
             <Text style={[styles.cancelButtonText, { color: colors.textSecondary }]}>Annuler</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
-            <Text style={styles.submitButtonText}>Ajouter</Text>
+          <TouchableOpacity 
+            style={[styles.submitButton, loading && { opacity: 0.6 }]} 
+            onPress={handleSubmit}
+            disabled={loading || !patientId}
+          >
+            <Text style={styles.submitButtonText}>
+              {loading ? 'Ajout en cours...' : 'Ajouter'}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

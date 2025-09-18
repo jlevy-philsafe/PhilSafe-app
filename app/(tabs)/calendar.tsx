@@ -2,17 +2,34 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar, ChevronLeft, ChevronRight, Clock, User, Plus, Chrome as Home } from 'lucide-react-native';
-import { caregivers } from '@/data/mockData';
 import { useVisits } from '@/context/VisitContext';
 import { router } from 'expo-router';
 import AddFamilyVisitModal from '@/components/AddFamilyVisitModal';
 import { useThemeContext } from '@/context/ThemeContext';
+import { useInterventionsWithDetails } from '@/hooks/useInterventionsWithDetails';
+import { useFamilyVisits } from '@/hooks/useFamilyVisits';
+import InterventionCard from '@/components/InterventionCard';
 
 export default function CalendarScreen() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [modalVisible, setModalVisible] = useState(false);
-  const { visits, familyVisits, addFamilyVisit } = useVisits();
+  const { addFamilyVisit } = useVisits(); // Garde la fonction pour compatibilité
   const { colors } = useThemeContext();
+  const { interventions, loading, error, updateInterventionStatus } = useInterventionsWithDetails();
+  const { 
+    legacyFamilyVisits, 
+    loading: familyVisitsLoading, 
+    error: familyVisitsError,
+    refetch: refetchFamilyVisits
+  } = useFamilyVisits();
+
+  // Fonction pour formater une date en string local (évite les décalages UTC)
+  const formatDateLocal = (date: Date): string => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -32,14 +49,20 @@ export default function CalendarScreen() {
     // Add all days of the month
     for (let day = 1; day <= daysInMonth; day++) {
       const currentDate = new Date(year, month, day);
-      const dateString = currentDate.toISOString().split('T')[0];
-      const dayVisits = visits.filter(visit => visit.date === dateString);
-      const dayFamilyVisits = familyVisits.filter(fv => fv.date === dateString);
+      const dateString = formatDateLocal(currentDate);
+      
+      // Filter interventions for this specific day
+      const dayInterventions = interventions.filter(intervention => {
+        const interventionDate = formatDateLocal(new Date(intervention.scheduled_start));
+        return interventionDate === dateString;
+      });
+      
+      const dayFamilyVisits = legacyFamilyVisits.filter(fv => fv.date === dateString);
       
       days.push({
         day,
         date: currentDate,
-        visits: dayVisits,
+        interventions: dayInterventions,
         familyVisits: dayFamilyVisits,
         isToday: currentDate.toDateString() === new Date().toDateString(),
         isSelected: currentDate.toDateString() === selectedDate.toDateString(),
@@ -50,15 +73,17 @@ export default function CalendarScreen() {
   };
 
   const getVisitsForSelectedDate = () => {
-    const dateString = selectedDate.toISOString().split('T')[0];
-    const dayVisits = visits.filter(visit => visit.date === dateString);
-    const dayFamilyVisits = familyVisits.filter(fv => fv.date === dateString);
+    const dateString = formatDateLocal(selectedDate);
     
-    return { visits: dayVisits, familyVisits: dayFamilyVisits };
-  };
-
-  const getCaregiverById = (id: string) => {
-    return caregivers.find(c => c.id === id);
+    // Filter interventions for selected date
+    const dayInterventions = interventions.filter(intervention => {
+      const interventionDate = formatDateLocal(new Date(intervention.scheduled_start));
+      return interventionDate === dateString;
+    });
+    
+    const dayFamilyVisits = legacyFamilyVisits.filter(fv => fv.date === dateString);
+    
+    return { interventions: dayInterventions, familyVisits: dayFamilyVisits };
   };
 
   const navigateMonth = (direction: 'prev' | 'next') => {
@@ -71,8 +96,15 @@ export default function CalendarScreen() {
     setSelectedDate(newDate);
   };
 
+  const handleAddFamilyVisit = async (familyVisit: any) => {
+    // Ajouter au context local pour compatibilité
+    addFamilyVisit(familyVisit);
+    // Rafraîchir les données Supabase
+    await refetchFamilyVisits();
+  };
+
   const days = getDaysInMonth(selectedDate);
-  const { visits: selectedDateVisits, familyVisits: selectedDateFamilyVisits } = getVisitsForSelectedDate();
+  const { interventions: selectedDateInterventions, familyVisits: selectedDateFamilyVisits } = getVisitsForSelectedDate();
 
   const monthNames = [
     'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -354,7 +386,7 @@ export default function CalendarScreen() {
               styles.dayCell,
               day?.isToday && [styles.todayCell, { backgroundColor: colors.primaryLight }],
               day?.isSelected && [styles.selectedCell, { backgroundColor: colors.primary }],
-              (day?.visits.length > 0 || day?.familyVisits?.length > 0) && styles.hasVisitsCell,
+              (day?.interventions.length > 0 || day?.familyVisits?.length > 0) && styles.hasVisitsCell,
             ]}
             onPress={() => day && setSelectedDate(day.date)}
             disabled={!day}
@@ -369,10 +401,10 @@ export default function CalendarScreen() {
                 ]}>
                   {day.day}
                 </Text>
-                {(day.visits.length > 0 || day.familyVisits?.length > 0) && (
+                {(day.interventions.length > 0 || day.familyVisits?.length > 0) && (
                   <View style={styles.visitIndicator}>
                     <Text style={styles.visitCount}>
-                      {day.visits.length + (day.familyVisits?.length || 0)}
+                      {day.interventions.length + (day.familyVisits?.length || 0)}
                     </Text>
                   </View>
                 )}
@@ -392,54 +424,33 @@ export default function CalendarScreen() {
           })}
         </Text>
         
-        {(selectedDateVisits.length > 0 || selectedDateFamilyVisits.length > 0) ? (
+        {loading ? (
+          <View style={[styles.noVisits, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.noVisitsText, { color: colors.textSecondary }]}>Chargement des interventions...</Text>
+          </View>
+        ) : error ? (
+          <View style={[styles.noVisits, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.noVisitsText, { color: colors.error || '#EF4444' }]}>Erreur : {error}</Text>
+          </View>
+        ) : (selectedDateInterventions.length > 0 || selectedDateFamilyVisits.length > 0) ? (
           <>
-            {/* Visites soignantes */}
-            {selectedDateVisits.map(visit => {
-              const caregiver = getCaregiverById(visit.caregiverId);
-              return (
-                <TouchableOpacity
-                  key={visit.id}
-                  style={[
-                    styles.visitItem,
-                    { backgroundColor: colors.surface },
-                    visit.status === 'completed' && [styles.completedVisit, { backgroundColor: colors.successLight }]
-                  ]}
-                  onPress={() => router.push(`/visit/${visit.id}`)}
-                >
-                  <View style={styles.visitTime}>
-                    <Clock size={16} color={colors.textTertiary} />
-                    <Text style={[styles.visitTimeText, { color: colors.textSecondary }]}>
-                      {visit.startTime} - {visit.endTime}
-                    </Text>
-                    {visit.status === 'completed' && (
-                      <View style={styles.completedBadge}>
-                        <Text style={styles.completedText}>Effectuée</Text>
-                      </View>
-                    )}
-                  </View>
-                  
-                  <View style={styles.visitInfo}>
-                    <View style={styles.caregiverInfo}>
-                      <User size={16} color={colors.textTertiary} />
-                      <Text style={[styles.caregiverText, { color: colors.textSecondary }]}>
-                        {caregiver?.name} • {caregiver?.role}
-                      </Text>
-                    </View>
-                    
-                    <View style={styles.careTypes}>
-                      {visit.careType.map((type, index) => (
-                        <Text key={index} style={[styles.careType, { color: colors.primary, backgroundColor: colors.primaryLight }]}>{type}</Text>
-                      ))}
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+            {/* Interventions Supabase */}
+            {selectedDateInterventions.map(intervention => (
+              <InterventionCard
+                key={intervention.id}
+                intervention={intervention}
+                onStatusUpdate={updateInterventionStatus}
+                showIntervenantDetails={true}
+              />
+            ))}
             
             {/* Visites familiales */}
             {selectedDateFamilyVisits.map(familyVisit => (
-              <View key={familyVisit.id} style={[styles.visitItem, styles.familyVisit, { backgroundColor: colors.surface }]}>
+              <TouchableOpacity 
+                key={familyVisit.id} 
+                style={[styles.visitItem, styles.familyVisit, { backgroundColor: colors.surface }]}
+                onPress={() => router.push(`/family-visit-detail/${familyVisit.id}`)}
+              >
                 <View style={styles.visitTime}>
                   <Clock size={16} color="#8B5CF6" />
                   <Text style={[styles.visitTimeText, { color: colors.textSecondary }]}>
@@ -460,12 +471,12 @@ export default function CalendarScreen() {
                     <Text style={[styles.familyNotes, { color: colors.textSecondary }]}>{familyVisit.notes}</Text>
                   )}
                 </View>
-              </View>
+              </TouchableOpacity>
             ))}
           </>
         ) : (
           <View style={[styles.noVisits, { backgroundColor: colors.surface }]}>
-            <Text style={[styles.noVisitsText, { color: colors.textSecondary }]}>Aucune visite prévue ce jour</Text>
+            <Text style={[styles.noVisitsText, { color: colors.textSecondary }]}>Aucune intervention prévue ce jour</Text>
           </View>
         )}
       </ScrollView>
@@ -481,7 +492,7 @@ export default function CalendarScreen() {
       <AddFamilyVisitModal
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
-        onAdd={addFamilyVisit}
+        onAdd={handleAddFamilyVisit}
         selectedDate={selectedDate}
       />
     </SafeAreaView>

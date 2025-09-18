@@ -1,4 +1,5 @@
 import { supabase } from '@/utils/supabase';
+import { FamilyVisitSupabase, CreateFamilyVisitData, UpdateFamilyVisitData } from '@/types';
 
 // Types pour les tables de la base de données
 export interface Patient {
@@ -647,6 +648,206 @@ class SupabaseService {
       return result;
     } catch (error) {
       console.error('Erreur lors de la récupération de l\'intervention:', error);
+      throw error;
+    }
+  }
+
+  // ===========================================
+  // FAMILLE VISITS (VENUES FAMILIALES)
+  // ===========================================
+
+  // Créer une nouvelle venue familiale
+  async createFamilyVisit(data: CreateFamilyVisitData, createdById: string): Promise<FamilyVisitSupabase> {
+    try {
+      const { data: familyVisit, error } = await supabase
+        .from('family_visits')
+        .insert({
+          ...data,
+          created_by_id: createdById
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Erreur lors de la création de la venue familiale:', error);
+        throw error;
+      }
+
+      return familyVisit;
+    } catch (error) {
+      console.error('Erreur lors de la création de la venue familiale:', error);
+      throw error;
+    }
+  }
+
+  // Récupérer les venues familiales pour un patient
+  async getFamilyVisitsByPatientId(patientId: string): Promise<FamilyVisitSupabase[]> {
+    try {
+      const { data, error } = await supabase
+        .from('family_visits')
+        .select('*')
+        .eq('patient_id', patientId)
+        .order('visit_date', { ascending: false })
+        .order('start_time', { ascending: false });
+
+      if (error) {
+        console.error('Erreur lors de la récupération des venues familiales:', error);
+        throw error;
+      }
+
+      return data || [];
+    } catch (error) {
+      console.error('Erreur lors de la récupération des venues familiales:', error);
+      throw error;
+    }
+  }
+
+  // Récupérer les venues familiales créées par un aidant
+  async getFamilyVisitsByAidantId(aidantId: string): Promise<FamilyVisitSupabase[]> {
+    try {
+      const { data, error } = await supabase
+        .from('family_visits')
+        .select('*')
+        .eq('created_by_id', aidantId)
+        .order('visit_date', { ascending: false })
+        .order('start_time', { ascending: false });
+
+      if (error) {
+        console.error('Erreur lors de la récupération des venues familiales:', error);
+        throw error;
+      }
+
+      return data || [];
+    } catch (error) {
+      console.error('Erreur lors de la récupération des venues familiales:', error);
+      throw error;
+    }
+  }
+
+  // Récupérer les venues familiales pour une date spécifique
+  async getFamilyVisitsByDate(date: string): Promise<FamilyVisitSupabase[]> {
+    try {
+      const { data, error } = await supabase
+        .from('family_visits')
+        .select('*')
+        .eq('visit_date', date)
+        .order('start_time', { ascending: true });
+
+      if (error) {
+        console.error('Erreur lors de la récupération des venues familiales:', error);
+        throw error;
+      }
+
+      return data || [];
+    } catch (error) {
+      console.error('Erreur lors de la récupération des venues familiales:', error);
+      throw error;
+    }
+  }
+
+  // Récupérer toutes les venues familiales d'un aidant avec filtres optionnels
+  async getFamilyVisits(options: {
+    aidantId: string;
+    patientId?: string;
+    date?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  }): Promise<FamilyVisitSupabase[]> {
+    try {
+      let query = supabase
+        .from('family_visits')
+        .select('*')
+        .eq('created_by_id', options.aidantId);
+
+      if (options.patientId) {
+        query = query.eq('patient_id', options.patientId);
+      }
+
+      if (options.date) {
+        query = query.eq('visit_date', options.date);
+      }
+
+      if (options.dateFrom) {
+        query = query.gte('visit_date', options.dateFrom);
+      }
+
+      if (options.dateTo) {
+        query = query.lte('visit_date', options.dateTo);
+      }
+
+      const { data, error } = await query
+        .order('visit_date', { ascending: false })
+        .order('start_time', { ascending: false });
+
+      if (error) {
+        console.error('Erreur lors de la récupération des venues familiales:', error);
+        throw error;
+      }
+
+      return data || [];
+    } catch (error) {
+      console.error('Erreur lors de la récupération des venues familiales:', error);
+      throw error;
+    }
+  }
+
+  // Mettre à jour une venue familiale
+  async updateFamilyVisit(id: string, data: UpdateFamilyVisitData): Promise<FamilyVisitSupabase> {
+    try {
+      const { data: familyVisit, error } = await supabase
+        .from('family_visits')
+        .update(data)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Erreur lors de la mise à jour de la venue familiale:', error);
+        throw error;
+      }
+
+      return familyVisit;
+    } catch (error) {
+      console.error('Erreur lors de la mise à jour de la venue familiale:', error);
+      throw error;
+    }
+  }
+
+  // Supprimer une venue familiale
+  async deleteFamilyVisit(id: string): Promise<void> {
+    try {
+      const { error } = await supabase
+        .from('family_visits')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        console.error('Erreur lors de la suppression de la venue familiale:', error);
+        throw error;
+      }
+    } catch (error) {
+      console.error('Erreur lors de la suppression de la venue familiale:', error);
+      throw error;
+    }
+  }
+
+  // Récupérer une venue familiale par ID
+  async getFamilyVisitById(id: string): Promise<FamilyVisitSupabase | null> {
+    try {
+      const { data, error } = await supabase
+        .from('family_visits')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (error) {
+        console.error('Erreur lors de la récupération de la venue familiale:', error);
+        throw error;
+      }
+
+      return data;
+    } catch (error) {
+      console.error('Erreur lors de la récupération de la venue familiale:', error);
       throw error;
     }
   }

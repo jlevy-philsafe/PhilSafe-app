@@ -7,7 +7,10 @@ export function useInterventionDetail(interventionId: string) {
   const [error, setError] = useState<string | null>(null);
 
   const fetchIntervention = useCallback(async () => {
-    if (!interventionId) return;
+    if (!interventionId) {
+      setLoading(false);
+      return;
+    }
 
     try {
       setLoading(true);

@@ -46,6 +46,41 @@ export interface FamilyVisit {
   notes?: string;
 }
 
+// Types pour les venues familiales Supabase
+export interface FamilyVisitSupabase {
+  id: string;
+  patient_id: string;
+  created_by_id: string;
+  visitor_name?: string;
+  visit_date: string; // Format: YYYY-MM-DD
+  start_time: string; // Format: HH:MM:SS
+  end_time?: string; // Format: HH:MM:SS
+  visit_type: 'visite' | 'repas' | 'appel' | 'aide' | 'autre';
+  notes?: string;
+  created_at: string;
+}
+
+// Type pour créer une nouvelle venue familiale
+export interface CreateFamilyVisitData {
+  patient_id: string;
+  visitor_name?: string;
+  visit_date: string; // Format: YYYY-MM-DD
+  start_time: string; // Format: HH:MM:SS
+  end_time?: string; // Format: HH:MM:SS
+  visit_type: 'visite' | 'repas' | 'appel' | 'aide' | 'autre';
+  notes?: string;
+}
+
+// Type pour mettre à jour une venue familiale
+export interface UpdateFamilyVisitData {
+  visitor_name?: string;
+  visit_date?: string;
+  start_time?: string;
+  end_time?: string;
+  visit_type?: 'visite' | 'repas' | 'appel' | 'aide' | 'autre';
+  notes?: string;
+}
+
 // Import and re-export types from services
 export type {
   Patient,

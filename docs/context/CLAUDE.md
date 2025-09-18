@@ -491,6 +491,68 @@ npx expo start --tunnel  # Pour iOS
 # 4. Nettoyage RPC ✅
 ```
 
+## 📅 Migration Calendrier Supabase - TERMINÉE (18 septembre 2025)
+
+### ✅ Calendrier entièrement migré vers Supabase
+
+**Travaux effectués :**
+- ✅ **Remplacement des données mocké** : Le calendrier utilise maintenant les vraies données Supabase
+- ✅ **Affichage des interventions** : Utilisation du hook `useInterventionsWithDetails` pour récupérer les interventions depuis la BDD
+- ✅ **Intégration venues familiales** : Hook `useFamilyVisits` implémenté et intégré au calendrier
+- ✅ **Interface unifiée** : Le calendrier affiche simultanément :
+  - Les interventions professionnelles (intervenants)
+  - Les venues familiales (proches)
+- ✅ **Indicateurs visuels** : Compteur unifié des événements par jour
+- ✅ **États de chargement** : Gestion des loading/error pour les deux types de données
+
+### Fonctionnalité Venues Familiales - COMPLÈTE
+
+**Architecture implémentée :**
+- ✅ **Table BDD** : `family_visits` avec script SQL complet (`database/family_visits_table.sql`)
+  - Structure : patient_id, visitor_name, visit_date, start_time, end_time, visit_type, notes
+  - Foreign keys vers patients et users
+  - RLS désactivé comme demandé
+  - Index d'optimisation
+- ✅ **Types TypeScript** : `FamilyVisitSupabase`, `CreateFamilyVisitData`, `UpdateFamilyVisitData`
+- ✅ **Services Supabase** : Fonctions CRUD complètes dans `supabaseService.ts`
+- ✅ **Hook spécialisé** : `useFamilyVisits` avec gestion états et conversion legacy
+- ✅ **Interface utilisateur** : Modal `AddFamilyVisitModal` connecté à Supabase
+- ✅ **Intégration calendrier** : Affichage des venues familiales avec style distinct
+
+**Fichiers modifiés/créés :**
+- ✅ `database/family_visits_table.sql` - Script de création table
+- ✅ `types/index.ts` - Types family visits ajoutés
+- ✅ `services/supabaseService.ts` - Fonctions CRUD family visits
+- ✅ `hooks/useFamilyVisits.ts` - Hook complet avec spécialisations
+- ✅ `components/AddFamilyVisitModal.tsx` - Modal connecté Supabase
+- ✅ `app/(tabs)/calendar.tsx` - Intégration complète des deux sources de données
+
+### Données affichées dans le calendrier
+
+**Interventions professionnelles :**
+- Affichées via `InterventionCard` avec détails intervenants
+- Statuts : planned/done/missed
+- Informations complètes : horaires, soins, intervenants
+
+**Venues familiales :**
+- Affichage avec icône Home et couleur violette distinctive
+- Types : visite, repas, appel, aide, autre
+- Informations : nom visiteur, horaires, notes
+
+## 🏠 Page d'accueil - DÉJÀ MIGRÉE SUPABASE
+
+**État actuel confirmé :**
+- ✅ **Dashboard aidant** (`app/(tabs)/index.tsx`) utilise **uniquement les données Supabase**
+- ✅ **Hook `useInterventionsWithDetails`** : Récupère les interventions depuis la BDD
+- ✅ **Affichage temps réel** : Interventions d'aujourd'hui, prochaines interventions
+- ✅ **Notifications Supabase** : Système de notifications intégré
+- ✅ **Plus de données mockées** : Suppression complète des mock data
+
+**Architecture validée (depuis août 2025) :**
+- Hooks spécialisés : `useInterventions`, `usePatients`, `useNotifications`
+- Services complets dans `supabaseService.ts`
+- Composants adaptés : `InterventionCard` pour les données Supabase
+
 ## 📁 Documentation organisée
 
 **Structure créée :**
@@ -503,9 +565,66 @@ philsafe/docs/
     └── PROGRESSION_SESSION.md
 ```
 
-## 🎯 Prochaine session
+## 🎯 État actuel du projet (18 septembre 2025)
 
-1. **Analyser les RLS policies** dans Supabase Dashboard
-2. **Choisir une stratégie** pour contourner les restrictions
-3. **Finaliser l'insertion** des données de test
-4. **Continuer la migration** des autres écrans
+### ✅ Fonctionnalités opérationnelles
+- **Authentification OTP** : Codes 6 chiffres fonctionnels
+- **Gestion des profils** : UserContext avec complétion automatique  
+- **Navigation par rôles** : RoleGuard et redirection automatique
+- **Base de données** : Architecture Supabase complète et opérationnelle
+- **Page d'accueil** : Données Supabase en temps réel
+- **Calendrier** : Migration complète avec interventions + venues familiales
+- **Venues familiales** : Fonctionnalité complète de bout en bout
+
+### 🔧 Outils de développement
+- **Connexion debug** : `jlevy.travail@gmail.com` opérationnelle
+- **Insertion de données** : Fonctions RPC pour contourner RLS
+- **Interface de diagnostic** : Page `/test-data` complète
+
+## 🔧 Corrections Navigation Intervention-Detail - TERMINÉE (18 septembre 2025)
+
+### ✅ Problème résolu : Conflit de routes et RoleGuard
+
+**Problème identifié :**
+- Conflit entre `app/intervention-detail/[id].tsx` (globale) et `app/(caregiver)/intervention-detail/[id].tsx` (intervenants)
+- Erreur `RoleGuard check: allowedRoles: ['intervenant']` pour les aidants
+- Navigation cassée avec loading en boucle
+
+**Solution appliquée (bonnes pratiques Expo Router) :**
+- ✅ **Architecture séparée par rôle** :
+  - **Aidants** : `app/(tabs)/intervention-detail/[id].tsx` (version consultation)
+  - **Intervenants** : `app/(caregiver)/intervention-detail/[id].tsx` (version complète avec RoleGuard)
+- ✅ **Navigation appropriée** mise à jour dans `InterventionCard.tsx`
+- ✅ **Masquage correct** de l'onglet avec `href: null` et nom spécifique `intervention-detail/[id]`
+
+**Fonctionnalités par rôle :**
+- **Version aidants** : Consultation détails, appel intervenant, notifications de suivi
+- **Version intervenants** : Gestion complète (start/stop/complete intervention)
+
+**Fichiers modifiés :**
+- ✅ Supprimé : `app/intervention-detail/[id].tsx` (route globale conflictuelle)
+- ✅ Créé : `app/(tabs)/intervention-detail/[id].tsx` (version aidants)
+- ✅ Modifié : `app/(tabs)/_layout.tsx` (masquage onglet avec `href: null`)
+- ✅ Modifié : `components/InterventionCard.tsx` (navigation vers bonnes routes)
+
+## 📅 Corrections Calendrier Complètes - TERMINÉES (18 septembre 2025)
+
+### ✅ Tous les problèmes calendrier résolus
+
+**Problèmes corrigés :**
+1. **✅ Décalage dates UTC** : Fonction `formatDateLocal()` pour éviter les décalages J+1
+2. **✅ Navigation venues familiales** : `TouchableOpacity` avec navigation vers `/family-visit-detail/[id]`
+3. **✅ Page détail venue familiale** : Créée avec interface complète
+4. **✅ Onglet intervention-detail** : Supprimé de la navbar avec architecture propre
+
+**Architecture finale calendrier :**
+- Interventions professionnelles via `useInterventionsWithDetails`
+- Venues familiales via `useFamilyVisits` 
+- Décompte unifié des événements par jour
+- Navigation fonctionnelle vers détails spécifiques
+
+### 🚀 Commande de lancement
+```bash
+cd C:\Users\jlevy\PhilSafe\philsafe-1
+npx expo start --tunnel
+```
