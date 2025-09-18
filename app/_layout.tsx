@@ -9,6 +9,7 @@ import { VisitProvider } from '@/context/VisitContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { UserProvider, useSessionUser } from '@/context/UserContext';
+import { GluestackProvider } from '@/providers/GluestackProvider';
 
 function AuthNavigator() {
   const { session, profile, loading, isProfileComplete } = useSessionUser();
@@ -172,17 +173,19 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AuthProvider>
-          <UserProvider>
-            <VisitProvider>
-              <>
-                <AuthNavigator />
-                <StatusBar style="auto" />
-                <Toast />
-              </>
-            </VisitProvider>
-          </UserProvider>
-        </AuthProvider>
+        <GluestackProvider>
+          <AuthProvider>
+            <UserProvider>
+              <VisitProvider>
+                <>
+                  <AuthNavigator />
+                  <StatusBar style="auto" />
+                  <Toast />
+                </>
+              </VisitProvider>
+            </UserProvider>
+          </AuthProvider>
+        </GluestackProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
